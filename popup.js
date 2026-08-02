@@ -49,24 +49,36 @@ async function loadImages() {
 
 function collectPageImages() {
   const seen = new Set(), results = [];
-  function add(src, w, h, alt) {
+  // allowUnknown: skip the min-size check when we genuinely don't know the
+  // image's real dimensions yet (e.g. <img> not finished loading). For
+  // background-images we DO know the size (the element's own box), so we
+  // always enforce the size floor for those — otherwise every CSS sprite,
+  // icon, and tracking pixel on the page (which report w=0,h=0) sails
+  // through the old "w === 0" bypass and pollutes "Save all" with dozens of
+  // tiny, low-quality images.
+  function add(src, w, h, alt, allowUnknown) {
     if (!src || src.startsWith('data:') || seen.has(src)) return;
+    if (!allowUnknown && (w < 32 || h < 32)) return;
     seen.add(src);
     results.push({ src, w: w || 0, h: h || 0, alt: alt || '' });
   }
-  document.querySelectorAll('img').forEach(img => add(img.src, img.naturalWidth, img.naturalHeight, img.alt));
+  document.querySelectorAll('img').forEach(img =>
+    add(img.src, img.naturalWidth, img.naturalHeight, img.alt, true));
   document.querySelectorAll('*').forEach(el => {
     const bg = window.getComputedStyle(el).backgroundImage;
     if (bg && bg !== 'none') {
       const m = bg.match(/url\(["']?([^"')]+)["']?\)/);
-      if (m) add(m[1], 0, 0, '');
+      if (m) {
+        const rect = el.getBoundingClientRect();
+        add(m[1], Math.round(rect.width), Math.round(rect.height), '', false);
+      }
     }
   });
   document.querySelectorAll('picture source').forEach(s => {
     const first = (s.srcset || '').split(',')[0].trim().split(' ')[0];
-    if (first) add(first, 0, 0, '');
+    if (first) add(first, 0, 0, '', true);
   });
-  return results.filter(i => i.w === 0 || i.w >= 32).slice(0, 80);
+  return results.slice(0, 80);
 }
 
 function showLoading() {
@@ -123,8 +135,7 @@ function buildImageItem(img, index) {
   const sizeStr = img.w && img.h ? `${img.w}×${img.h}` : t.unknown;
   div.innerHTML = `
     <div class="image-thumb-wrap">
-      <img class="image-thumb" src="${esc(img.src)}" alt="${esc(img.alt)}" loading="lazy"
-           onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+      <img class="image-thumb" src="${esc(img.src)}" alt="${esc(img.alt)}" loading="lazy">
       <span class="material-icons-round image-thumb-placeholder" style="display:none">broken_image</span>
     </div>
     <div class="image-info">
@@ -140,6 +151,11 @@ function buildImageItem(img, index) {
         <span class="material-icons-round">download</span>
       </button>
     </div>`;
+  const thumbImg = div.querySelector('.image-thumb');
+  thumbImg.addEventListener('error', () => {
+    thumbImg.style.display = 'none';
+    thumbImg.nextElementSibling.style.display = 'flex';
+  });
   div.querySelector('.save-btn-single').addEventListener('click', async (e) => {
     e.stopPropagation();
     await saveOne(img, e.currentTarget);
