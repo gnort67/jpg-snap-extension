@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>JPG Snap</title>
+  <title>PixGrab</title>
   <link rel="stylesheet" href="shared.css">
   <style>
     html, body { width: 360px; min-height: 480px; max-height: 600px; overflow: hidden; }
@@ -17,6 +17,7 @@
       justify-content: space-between;
       padding: 16px 16px 12px;
       border-bottom: 1px solid var(--md-outline-variant);
+      background: var(--md-surface-container-lowest);
       flex-shrink: 0;
     }
     .header-left { display: flex; align-items: center; gap: 10px; }
@@ -54,6 +55,16 @@
     }
     .section-title { font-size: 12px; font-weight: 600; color: var(--md-on-surface-variant); letter-spacing: .06em; text-transform: uppercase; }
 
+    /* Format filter chips */
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 0 16px 10px;
+      flex-shrink: 0;
+    }
+    .filter-chip { font-family: var(--font); font-size: 11px; padding: 4px 10px; }
+
     /* Image list */
     .image-list-wrap {
       flex: 1;
@@ -73,7 +84,7 @@
       padding: 10px;
       border-radius: var(--md-radius-sm);
       border: 1px solid var(--md-outline-variant);
-      background: var(--md-surface);
+      background: var(--md-surface-container-lowest);
       cursor: pointer;
       transition: background var(--transition), border-color var(--transition);
       position: relative;
@@ -156,7 +167,7 @@
     .state-label { font-size: 13px; }
 
     /* Skeleton loading rows (shown while scanning the page) */
-    .skeleton-item { background: var(--md-surface); }
+    .skeleton-item { background: var(--md-surface-container-lowest); }
     .skel-line { border-radius: 4px; }
 
     /* Footer toolbar */
@@ -168,7 +179,7 @@
       border-top: 1px solid var(--md-outline-variant);
       gap: 8px;
       flex-shrink: 0;
-      background: var(--md-background);
+      background: var(--md-surface-container-lowest);
     }
     .footer-bar.has-selection { display: grid; grid-template-columns: 1fr auto auto; }
     .selection-count { font-size: 13px; color: var(--md-on-surface-variant); align-self: center; }
@@ -192,9 +203,12 @@
       <div class="header-icon">
         <span class="material-icons-round">image</span>
       </div>
-      <span class="header-title" id="headerTitle">JPG Snap</span>
+      <span class="header-title" id="headerTitle">PixGrab</span>
     </div>
     <div class="header-actions">
+      <button class="btn-icon btn" id="btnRescan" title="Rescan page">
+        <span class="material-icons-round icon-md">refresh</span>
+      </button>
       <button class="btn-icon btn" id="btnSettings" title="Settings">
         <span class="material-icons-round icon-md">settings</span>
       </button>
@@ -217,6 +231,9 @@
       </button>
     </div>
   </div>
+
+  <!-- Format filter chips (only shown when the page has 2+ image types) -->
+  <div class="filter-row" id="filterRow" style="display:none"></div>
 
   <!-- Image list -->
   <div class="image-list-wrap" id="imageListWrap">
@@ -241,7 +258,7 @@
     </button>
     <button class="btn btn-filled btn-sm" id="btnSaveAll" style="display:none">
       <span class="material-icons-round">download_for_offline</span>
-      <span id="btnSaveAllLabel">Save all as JPG</span>
+      <span id="btnSaveAllLabel">Save all</span>
     </button>
   </div>
 

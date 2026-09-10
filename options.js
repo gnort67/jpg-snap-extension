@@ -25,7 +25,7 @@ async function init() {
 function applyTranslations() {
   document.getElementById('pageTitle').textContent           = t.appName;
   document.getElementById('pageDesc').textContent            = t.settings;
-  document.getElementById('secQualityTitle').textContent     = 'Output Quality';
+  document.getElementById('secQualityTitle').textContent     = t.sectionQuality;
   document.getElementById('qualityLabel').textContent        = t.quality.toUpperCase();
   document.getElementById('qualityHint').textContent         = t.qualityHint;
   document.getElementById('secLocationTitle').textContent    = t.saveLocation;
@@ -47,7 +47,7 @@ function applyTranslations() {
   document.getElementById('filenameLabel').textContent       = t.filenameTemplate.toUpperCase();
   document.getElementById('filenameHint').textContent        = t.filenameTemplateHint;
   document.getElementById('previewLabel').textContent        = t.previewLabel;
-  document.getElementById('secAppearanceTitle').textContent  = 'Appearance';
+  document.getElementById('secAppearanceTitle').textContent  = t.sectionAppearance;
   document.getElementById('themeLabel').textContent          = t.theme.toUpperCase();
   document.getElementById('themeLightLabel').textContent     = t.themeLight;
   document.getElementById('themeSystemLabel').textContent    = t.themeSystem;
@@ -56,11 +56,16 @@ function applyTranslations() {
   document.getElementById('langSystemLabel').textContent     = t.langSystem;
   document.getElementById('langEnLabel').textContent         = t.langEn;
   document.getElementById('langViLabel').textContent         = t.langVi;
-  document.getElementById('secBehaviourTitle').textContent   = 'Behaviour';
+  document.getElementById('secBehaviourTitle').textContent   = t.sectionBehaviour;
   document.getElementById('notifLabel').textContent          = t.notifications;
   document.getElementById('convertWebpLabel').textContent    = t.convertWebp;
+  document.getElementById('convertWebpHint').textContent     = t.convertWebpHint;
   document.getElementById('convertPngLabel').textContent     = t.convertPng;
+  document.getElementById('convertPngHint').textContent      = t.convertPngHint;
   document.getElementById('convertGifLabel').textContent     = t.convertGif;
+  document.getElementById('convertGifHint').textContent      = t.convertGifHint;
+  document.getElementById('minSizeLabel').textContent        = t.minSize.toUpperCase();
+  document.getElementById('minSizeHint').textContent         = t.minSizeHint;
   document.getElementById('savedLabel').textContent          = t.saved;
   document.getElementById('btnSaveLabel').textContent        = t.save;
   document.getElementById('aboutName').textContent           = t.appName;
@@ -89,6 +94,10 @@ function loadValues() {
   document.getElementById('convertWebp').checked      = s.convertWebp;
   document.getElementById('convertPng').checked       = s.convertPng;
   document.getElementById('convertGif').checked       = s.convertGif;
+
+  const minSize = Number.isFinite(s.minImageSize) ? s.minImageSize : 32;
+  document.getElementById('minImageSize').value = minSize;
+  document.getElementById('minSizeBadge').textContent = t.minSizePx(minSize);
 }
 
 function applyModeUI(mode) {
@@ -124,6 +133,11 @@ function bindEvents() {
   // Quality
   document.getElementById('quality').addEventListener('input', e => {
     document.getElementById('qualityBadge').textContent = e.target.value;
+  });
+
+  // Minimum image size
+  document.getElementById('minImageSize').addEventListener('input', e => {
+    document.getElementById('minSizeBadge').textContent = t.minSizePx(e.target.value);
   });
 
   // Mode cards
@@ -244,6 +258,7 @@ async function saveSettings() {
     convertWebp:      document.getElementById('convertWebp').checked,
     convertPng:       document.getElementById('convertPng').checked,
     convertGif:       document.getElementById('convertGif').checked,
+    minImageSize:     parseInt(document.getElementById('minImageSize').value, 10),
   };
 
   await chrome.storage.sync.set(newSettings);

@@ -1,18 +1,13 @@
 // background.js — Service Worker
-
-const DEFAULT_SETTINGS = {
-  quality: 92,
-  saveMode: "ask",
-  saveSubfolder: "",
-  filenameTemplate: "{original}",
-  conflictAction: "uniquify",
-  theme: "system",
-  language: "system",
-  showNotification: true,
-  convertWebp: true,
-  convertPng: true,
-  convertGif: false
-};
+//
+// Classic (non-module) service worker, so it can importScripts() the exact
+// same shared.js used by popup.js/options.js — this is what guarantees the
+// right-click menu and the popup's bulk-save always agree on "does this
+// image get converted to JPG, or downloaded as-is?" (see shouldConvertExt
+// in shared.js). Previously this file carried its own duplicated copy of
+// the filename/folder helpers, which is exactly how the convert-toggle bug
+// slipped in: the popup and the context menu quietly drifted apart.
+importScripts("shared.js");
 
 chrome.runtime.onInstalled.addListener(async () => {
   const stored = await chrome.storage.sync.get(DEFAULT_SETTINGS);
@@ -27,15 +22,15 @@ chrome.runtime.onStartup.addListener(() => {
 function createContextMenu() {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
-      id: "saveAsJpg",
-      title: "Save Image as JPG",
+      id: "saveWithPixGrab",
+      title: "Save Image with PixGrab",
       contexts: ["image"]
     });
   });
 }
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
-  if (info.menuItemId === "saveAsJpg" && info.srcUrl) {
+  if (info.menuItemId === "saveWithPixGrab" && info.srcUrl) {
     await processImage(info.srcUrl, tab);
   }
 });
@@ -60,17 +55,23 @@ async function processImage(srcUrl, tab, forceSaveAs) {
   const tabId = tab ? tab.id : (await getActiveTab())?.id;
   if (!tabId) return;
 
-  let dataUrl = null;
-  try {
-    const result = await chrome.scripting.executeScript({
-      target: { tabId },
-      func: fetchImageAsDataURL,
-      args: [srcUrl, settings.quality]
-    });
-    dataUrl = result?.[0]?.result || null;
-  } catch (_) {}
+  const ext = getExtFromUrl(srcUrl);
+  const convert = shouldConvertExt(ext, settings);
+  const finalExt = convert ? "jpg" : ext;
 
-  const filename = buildDownloadPath(srcUrl, settings);
+  let dataUrl = null;
+  if (convert) {
+    try {
+      const result = await chrome.scripting.executeScript({
+        target: { tabId },
+        func: fetchImageAsDataURL,
+        args: [srcUrl, settings.quality]
+      });
+      dataUrl = result?.[0]?.result || null;
+    } catch (_) {}
+  }
+
+  const filename = buildDownloadPath(srcUrl, settings, finalExt);
 
   try {
     await chrome.downloads.download({
@@ -84,7 +85,7 @@ async function processImage(srcUrl, tab, forceSaveAs) {
       chrome.notifications?.create({
         type: "basic",
         iconUrl: "icons/icon48.png",
-        title: "JPG Snap",
+        title: "PixGrab",
         message: `Saved: ${filename.split("/").pop()}`
       });
     }
@@ -95,62 +96,13 @@ async function processImage(srcUrl, tab, forceSaveAs) {
   }
 }
 
-// ── helpers ──────────────────────────────────────────────
-
-function buildFilenameOnly(srcUrl, settings) {
-  let name = "image";
-  try {
-    const url = new URL(srcUrl);
-    const parts = url.pathname.split("/").filter(Boolean);
-    const last = parts[parts.length - 1] || "image";
-    name = last.replace(/\.[^.]+$/, "") || "image";
-    name = name.replace(/[<>:"/\\|?*]/g, "_").substring(0, 100);
-  } catch (_) {}
-
-  const now = new Date();
-  const pad = n => String(n).padStart(2, "0");
-  const date = `${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}`;
-  const time = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-
-  let filename = (settings.filenameTemplate || "{original}")
-    .replace("{original}", name)
-    .replace("{date}", date)
-    .replace("{time}", time)
-    .replace("{datetime}", `${date}_${time}`);
-
-  return filename.replace(/[<>:"/\\|?*]/g, "_") + ".jpg";
-}
-
-// Removes characters invalid in Windows folder names and trims trailing
-// dots/spaces per segment, while still allowing free-form Unicode names
-// (e.g. Vietnamese with diacritics).
-function sanitizeFolderPath(path) {
-  return (path || "")
-    .replace(/\\/g, "/")
-    .split("/")
-    .map(seg => seg
-      .replace(/[<>:"/\\|?*\x00-\x1F]/g, "")
-      .replace(/[. ]+$/, "")
-      .trim())
-    .filter(Boolean)
-    .join("/");
-}
-
-function buildDownloadPath(srcUrl, settings) {
-  const filename = buildFilenameOnly(srcUrl, settings);
-  if (settings.saveMode === "subfolder" && settings.saveSubfolder) {
-    const folder = sanitizeFolderPath(settings.saveSubfolder);
-    if (folder) return folder + "/" + filename;
-  }
-  return filename;
-}
-
 async function getActiveTab() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   return tab;
 }
 
-// Injected into page context
+// Injected into page context. Only ever called when shouldConvertExt() has
+// already decided this image needs converting.
 function fetchImageAsDataURL(srcUrl, quality) {
   return new Promise((resolve) => {
     function tryConvert(img) {

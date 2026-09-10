@@ -1,13 +1,18 @@
-// shared.js — i18n, theme, helpers
+// shared.js — i18n, theme, settings schema, and the save/convert decision
+// logic shared by background.js, popup.js and options.js.
 
 const I18N = {
   en: {
-    appName: "JPG Snap",
-    appDesc: "Save any image as JPG directly from the right-click menu",
+    appName: "PixGrab",
+    appTagline: "Bulk Image Downloader",
+    appDesc: "Scan any webpage and download multiple images at once, with optional JPG conversion",
     settings: "Settings",
     general: "General",
+    sectionQuality: "Output Quality",
+    sectionAppearance: "Appearance",
+    sectionBehaviour: "Behaviour",
     quality: "JPEG Quality",
-    qualityHint: "Higher quality = larger file size",
+    qualityHint: "Higher quality = larger file size. Only applies to images that get converted.",
 
     // Save location modes
     saveLocation: "Save Location",
@@ -39,21 +44,24 @@ const I18N = {
     langSystem: "System default",
     notifications: "Show notification after saving",
     convertWebp: "Convert WebP images",
+    convertWebpHint: "When off, WebP images download in their original format",
     convertPng: "Convert PNG images",
+    convertPngHint: "When off, PNG images download in their original format",
     convertGif: "Convert GIF (first frame only)",
+    convertGifHint: "When off, GIFs download as-is — animation stays intact",
     save: "Save settings",
     saved: "Settings saved",
     openOptions: "Open settings",
     pageImages: "Images on this page",
     noImages: "No images found on this page",
     loading: "Scanning images…",
-    saveAll: "Save all as JPG",
+    saveAll: "Save all",
     saveSelected: "Save selected",
     selectAll: "Select all",
     deselectAll: "Deselect all",
     imageSaved: "Image saved",
     imageError: "Could not save image",
-    rightClickTip: "Right-click any image on any page to save as JPG",
+    rightClickTip: "Right-click any image on any page to save it — or open this popup to grab many at once",
     preview: "Preview",
     unknown: "Unknown",
     saving: "Saving…",
@@ -62,16 +70,30 @@ const I18N = {
     previewLabel: "FILENAME PREVIEW",
     count: (n) => `${n} image${n !== 1 ? "s" : ""}`,
     savingBtn: "Saving…",
+    savingProgress: (i, n) => `Saving ${i} of ${n}…`,
     savedAllBtn: "Saved!",
     scanning: "Scanning page…",
+    rescan: "Rescan page",
+    rescanning: "Rescanning…",
+    filterAll: "All",
+    filterOther: "Other",
+    minSize: "Skip small images",
+    minSizeHint: "Images smaller than this (icons, tracking pixels…) are hidden from the list",
+    minSizePx: (n) => `${n}px`,
+    sortHint: "Largest images first",
+    imageCountBadgeTitle: (n) => `${n} image${n !== 1 ? "s" : ""} found on this page`,
   },
   vi: {
-    appName: "JPG Snap",
-    appDesc: "Lưu bất kỳ ảnh nào sang JPG từ menu chuột phải",
+    appName: "PixGrab",
+    appTagline: "Tải hàng loạt ảnh",
+    appDesc: "Quét bất kỳ trang web nào và tải nhiều ảnh cùng lúc, có thể chuyển đổi sang JPG",
     settings: "Cài đặt",
     general: "Chung",
+    sectionQuality: "Chất lượng đầu ra",
+    sectionAppearance: "Giao diện",
+    sectionBehaviour: "Hành vi",
     quality: "Chất lượng JPEG",
-    qualityHint: "Chất lượng cao hơn = tệp lớn hơn",
+    qualityHint: "Chất lượng cao hơn = tệp lớn hơn. Chỉ áp dụng cho ảnh được chuyển đổi.",
 
     saveLocation: "Vị trí lưu",
     saveModeLabel: "Chế độ lưu",
@@ -102,21 +124,24 @@ const I18N = {
     langSystem: "Mặc định hệ thống",
     notifications: "Hiển thị thông báo sau khi lưu",
     convertWebp: "Chuyển đổi ảnh WebP",
+    convertWebpHint: "Khi tắt, ảnh WebP sẽ tải về đúng định dạng gốc",
     convertPng: "Chuyển đổi ảnh PNG",
+    convertPngHint: "Khi tắt, ảnh PNG sẽ tải về đúng định dạng gốc",
     convertGif: "Chuyển đổi GIF (khung đầu tiên)",
+    convertGifHint: "Khi tắt, GIF được tải nguyên bản — vẫn giữ hoạt ảnh",
     save: "Lưu cài đặt",
     saved: "Đã lưu cài đặt",
     openOptions: "Mở cài đặt",
     pageImages: "Ảnh trên trang này",
     noImages: "Không tìm thấy ảnh nào trên trang này",
     loading: "Đang quét ảnh…",
-    saveAll: "Lưu tất cả dạng JPG",
+    saveAll: "Lưu tất cả",
     saveSelected: "Lưu đã chọn",
     selectAll: "Chọn tất cả",
     deselectAll: "Bỏ chọn tất cả",
     imageSaved: "Đã lưu ảnh",
     imageError: "Không thể lưu ảnh",
-    rightClickTip: "Chuột phải vào bất kỳ ảnh nào để lưu dạng JPG",
+    rightClickTip: "Chuột phải vào ảnh để lưu — hoặc mở popup này để tải nhiều ảnh cùng lúc",
     preview: "Xem trước",
     unknown: "Không rõ",
     saving: "Đang lưu…",
@@ -125,8 +150,18 @@ const I18N = {
     previewLabel: "XEM TRƯỚC TÊN TỆP",
     count: (n) => `${n} ảnh`,
     savingBtn: "Đang lưu…",
+    savingProgress: (i, n) => `Đang lưu ${i}/${n}…`,
     savedAllBtn: "Đã lưu!",
     scanning: "Đang quét trang…",
+    rescan: "Quét lại trang",
+    rescanning: "Đang quét lại…",
+    filterAll: "Tất cả",
+    filterOther: "Khác",
+    minSize: "Ẩn ảnh nhỏ",
+    minSizeHint: "Ảnh nhỏ hơn kích thước này (icon, pixel theo dõi…) sẽ bị ẩn khỏi danh sách",
+    minSizePx: (n) => `${n}px`,
+    sortHint: "Ảnh lớn nhất hiển thị trước",
+    imageCountBadgeTitle: (n) => `Tìm thấy ${n} ảnh trên trang này`,
   }
 };
 
@@ -142,7 +177,8 @@ const DEFAULT_SETTINGS = {
   showNotification: true,
   convertWebp: true,
   convertPng: true,
-  convertGif: false
+  convertGif: false,
+  minImageSize: 32
 };
 
 async function getSettings() {
@@ -150,7 +186,7 @@ async function getSettings() {
   // Cache a lightweight copy locally so theme/lang can be applied instantly
   // on next open (avoids a flash of the wrong theme before storage.sync resolves).
   try {
-    localStorage.setItem("jpgsnap_cache", JSON.stringify({
+    localStorage.setItem("pixgrab_cache", JSON.stringify({
       theme: settings.theme,
       language: settings.language
     }));
@@ -162,7 +198,7 @@ async function getSettings() {
 // right theme immediately, before the async chrome.storage.sync call resolves.
 function getCachedThemePrefs() {
   try {
-    const raw = localStorage.getItem("jpgsnap_cache");
+    const raw = localStorage.getItem("pixgrab_cache");
     if (raw) return JSON.parse(raw);
   } catch (_) {}
   return { theme: "system", language: "system" };
@@ -214,8 +250,56 @@ function applyTheme(theme) {
   root.setAttribute("data-theme-mode", theme);
 }
 
-// Build filename (no folder prefix — folder handled by saveMode)
-function buildFilenameOnly(srcUrl, settings) {
+// ── Format / conversion decision ────────────────────────────
+//
+// This is the single source of truth for "does this image get converted to
+// JPG, or downloaded in its original format?" — used by both background.js
+// (right-click menu) and popup.js (popup list), so the two entry points can
+// never drift out of sync with each other again.
+//
+// Extensions the app recognizes as a real image type. Anything else falls
+// back to "unknown" and is always converted (canvas + JPG) since there is
+// no dedicated toggle — and no guarantee the browser can display it as-is.
+const KNOWN_IMAGE_EXTS = ["jpg", "jpeg", "png", "webp", "gif", "svg", "avif", "bmp"];
+
+function getExtFromUrl(src) {
+  try {
+    const last = new URL(src).pathname.split("/").pop() || "";
+    const ext = last.split(".").pop().toLowerCase().split("?")[0];
+    return KNOWN_IMAGE_EXTS.includes(ext) ? ext : "unknown";
+  } catch (_) {
+    return "unknown";
+  }
+}
+
+/**
+ * Decide whether `ext` should be converted to JPG given the user's settings.
+ * Centralized so enabling/disabling "Convert PNG/WebP/GIF" in Settings has
+ * one, and only one, code path that honors it.
+ */
+function shouldConvertExt(ext, settings) {
+  switch (ext) {
+    case "jpg":
+    case "jpeg":
+      return false; // already a JPG — never re-encode
+    case "webp":
+      return !!settings.convertWebp;
+    case "png":
+      return !!settings.convertPng;
+    case "gif":
+      return !!settings.convertGif;
+    default:
+      // svg / avif / bmp / unknown — no dedicated toggle exists, so we keep
+      // the extension's original promise ("save any image as JPG") for
+      // formats users have no way to opt out of individually.
+      return true;
+  }
+}
+
+// Build filename (no folder prefix — folder handled by saveMode).
+// `finalExt` is whatever getExtFromUrl()/shouldConvertExt() decided for this
+// particular image — "jpg" when converting, the original extension otherwise.
+function buildFilenameOnly(srcUrl, settings, finalExt) {
   let name = "image";
   try {
     const url = new URL(srcUrl);
@@ -236,12 +320,13 @@ function buildFilenameOnly(srcUrl, settings) {
     .replace("{time}", time)
     .replace("{datetime}", `${date}_${time}`);
 
-  return filename.replace(/[<>:"/\\|?*]/g, "_") + ".jpg";
+  const ext = finalExt || "jpg";
+  return filename.replace(/[<>:"/\\|?*]/g, "_") + "." + ext;
 }
 
-// Build full download path based on saveMode
-function buildDownloadPath(srcUrl, settings) {
-  const filename = buildFilenameOnly(srcUrl, settings);
+// Build full download path based on saveMode.
+function buildDownloadPath(srcUrl, settings, finalExt) {
+  const filename = buildFilenameOnly(srcUrl, settings, finalExt);
   if (settings.saveMode === "subfolder" && settings.saveSubfolder) {
     const folder = sanitizeFolderPath(settings.saveSubfolder);
     if (folder) return folder + "/" + filename;
